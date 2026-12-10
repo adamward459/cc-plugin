@@ -1,0 +1,21 @@
+#!/bin/sh
+# Start the tsrs language server (Rust port of TypeScript 7) over stdio.
+# Lookup order:
+#   1. tsrs installed in the project (node_modules/.bin/tsrs)
+#   2. tsrs on PATH
+#   3. tsrs installed in ~/.tsrs (npm install --prefix ~/.tsrs tsrs)
+#   4. npx -y tsrs (downloads it on first use)
+
+if [ -x "$PWD/node_modules/.bin/tsrs" ]; then
+  exec "$PWD/node_modules/.bin/tsrs" --lsp --stdio
+fi
+
+if command -v tsrs >/dev/null 2>&1; then
+  exec tsrs --lsp --stdio
+fi
+
+if [ -x "$HOME/.tsrs/node_modules/.bin/tsrs" ]; then
+  exec "$HOME/.tsrs/node_modules/.bin/tsrs" --lsp --stdio
+fi
+
+exec npx -y tsrs --lsp --stdio

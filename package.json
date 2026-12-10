@@ -1,0 +1,11 @@
+{
+  "name": "cc-plugin",
+  "private": true,
+  "scripts": {
+    "validate": "claude plugin validate . && claude plugin validate skills",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "husky": "9.1.7"
+  }
+}

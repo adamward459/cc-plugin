@@ -1,0 +1,20 @@
+{
+  "name": "adamward459-cc-plugin",
+  "owner": { "name": "Pham Thanh Trung" },
+  "metadata": {
+    "description": "Personal Claude Code plugins: tsrs TypeScript language server and macOS process cleanup."
+  },
+  "plugins": [
+    {
+      "name": "process-cleanup",
+      "source": "./",
+      "description": "Find and kill leftover processes on macOS, such as orphaned or idle Claude Code sessions, MCP servers and dev servers.",
+      "skills": ["./skills/cleanup-processes"]
+    },
+    {
+      "name": "tsrs-lsp",
+      "source": "./plugins/tsrs-lsp",
+      "description": "TypeScript/JavaScript code intelligence using tsrs, the Rust port of TypeScript 7."
+    }
+  ]
+}

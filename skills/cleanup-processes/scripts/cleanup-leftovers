@@ -1,0 +1,162 @@
+#!/bin/bash
+# Kills orphaned (parent = launchd) dev processes left behind by Claude Code sessions,
+# MCP servers, test runners and dev servers, and closes interactive Claude sessions that
+# have been idle too long. Everything else is only reported.
+#
+#   cleanup-leftovers            dry run: print what would be killed
+#   cleanup-leftovers --kill     kill matching leftovers
+#
+# Config (env or ~/.config/cleanup-leftovers.conf):
+#   MIN_AGE_MIN   orphan must be at least this old (default 60)
+#   MAX_CPU       orphan must use less CPU % than this (default 2)
+#   CLAUDE_MIN_AGE_MIN  orphaned Claude processes: age limit, no CPU limit (default 10)
+#   CLAUDE_IDLE_MIN     close a Claude session idle this long; 0 turns it off (default 60)
+#   NOTIFY              1 posts a macOS notification after a kill run, 0 does not (default 1)
+
+set -u
+
+CONF="$HOME/.config/cleanup-leftovers.conf"
+[ -f "$CONF" ] && . "$CONF"
+MIN_AGE_MIN="${MIN_AGE_MIN:-60}"
+MAX_CPU="${MAX_CPU:-2}"
+CLAUDE_MIN_AGE_MIN="${CLAUDE_MIN_AGE_MIN:-10}"
+CLAUDE_IDLE_MIN="${CLAUDE_IDLE_MIN:-60}"
+NOTIFY="${NOTIFY:-1}"
+CLAUDE_RE='(^|/)claude( |$)|/\.claude/'
+LOG="$HOME/Library/Logs/cleanup-leftovers.log"
+MODE="dry-run"
+[ "${1:-}" = "--kill" ] && MODE="kill"
+
+KILL_PATTERNS=(
+  'mcp'
+  'modelcontextprotocol'
+  'chrome-devtools'
+  'Chrome for Testing'
+  'ms-playwright'
+  'playwright'
+  'npm exec'
+  'npx '
+  'pnpm (dlx|exec)'
+  'http-server'
+  'jest'
+  'vitest'
+  'tsserver'
+  'eslint_d|eslint'
+  'expo start|metro'
+  'next dev|next-server'
+  'esbuild'
+  'simctl spawn .* log stream'
+  'frida-helper'
+)
+
+KEEP_PATTERNS=(
+  '@swmansion/argent/dist/tool-server'
+  'watchman'
+  'adb .*fork-server'
+  'ssh-agent|gpg-agent'
+  'cursor-agent'
+  'herdr-core'
+  '\.app/Contents/'
+  '^/System/|^/usr/(libexec|sbin)/|^/Library/Developer/.*\.xpc/'
+)
+
+join() { local IFS='|'; echo "$*"; }
+KILL_RE="$(join "${KILL_PATTERNS[@]}")"
+KEEP_RE="$(join "${KEEP_PATTERNS[@]}")"
+
+etime_to_min() {
+  awk -v t="$1" 'BEGIN {
+    d = 0; if (index(t, "-")) { split(t, a, "-"); d = a[1]; t = a[2] }
+    n = split(t, p, ":"); h = 0; m = 0
+    if (n == 3) { h = p[1]; m = p[2] } else if (n == 2) { m = p[1] }
+    print d * 1440 + h * 60 + m
+  }'
+}
+
+descendants() {
+  local kids
+  kids="$(pgrep -P "$1")"
+  for k in $kids; do
+    descendants "$k"
+    echo "$k"
+  done
+}
+
+log() { mkdir -p "${LOG%/*}"; echo "$(date '+%F %T') [$MODE] $*" | tee -a "$LOG"; }
+
+is_leftover() {
+  local ppid="$1" etime="$2" cpu="$3" cmd="$4" age
+  [ "$ppid" = "1" ] || return 1
+  echo "$cmd" | grep -Eq "$KEEP_RE" && return 1
+  age="$(etime_to_min "$etime")"
+  if echo "$cmd" | grep -Eq "$CLAUDE_RE"; then
+    [ "$age" -ge "$CLAUDE_MIN_AGE_MIN" ]
+    return
+  fi
+  echo "$cmd" | grep -Eq "$KILL_RE" || return 1
+  [ "$age" -ge "$MIN_AGE_MIN" ] || return 1
+  awk -v c="$cpu" -v m="$MAX_CPU" 'BEGIN { exit !(c < m) }'
+}
+
+killed=0
+while read -r pid ppid etime cpu cmd; do
+  [ "$pid" = "$$" ] && continue
+  is_leftover "$ppid" "$etime" "$cpu" "$cmd" || continue
+  tree="$(descendants "$pid") $pid"
+  log "orphan pid=$pid age=$(etime_to_min "$etime")m cpu=$cpu tree=[$(echo $tree)] cmd=${cmd:0:160}"
+  if [ "$MODE" = "kill" ]; then
+    kill -TERM $tree 2>/dev/null
+    killed=$((killed + 1))
+  fi
+done < <(ps -U "$USER" -o pid=,ppid=,etime=,%cpu=,command=)
+
+json_field() { plutil -extract "$1" raw "$2" 2>/dev/null; }
+
+# ps pads lstart with trailing spaces; session files do not.
+proc_start() { TZ=UTC ps -o lstart= -p "$1" 2>/dev/null | sed 's/[[:space:]]*$//'; }
+
+own_ancestors=" "
+p=$$
+while [ -n "$p" ] && [ "$p" -gt 1 ]; do
+  own_ancestors="$own_ancestors$p "
+  p="$(ps -o ppid= -p "$p" | tr -d ' ')"
+done
+
+# ~/.claude/sessions/<pid>.json is written by each running Claude Code session. procStart is UTC.
+idle_pids=()
+now_ms=$(( $(date +%s) * 1000 ))
+for f in "$HOME"/.claude/sessions/*.json; do
+  [ "$CLAUDE_IDLE_MIN" -gt 0 ] || break
+  [ -f "$f" ] || continue
+  pid="$(json_field pid "$f")" || continue
+  [ "$(json_field kind "$f")" = "interactive" ] || continue
+  [ "$(json_field status "$f")" = "idle" ] || continue
+  case "$own_ancestors" in *" $pid "*) continue ;; esac
+  [ "$(proc_start "$pid")" = "$(json_field procStart "$f")" ] || continue
+  since="$(json_field statusUpdatedAt "$f")" || continue
+  idle_min=$(( (now_ms - since) / 60000 ))
+  [ "$idle_min" -ge "$CLAUDE_IDLE_MIN" ] || continue
+
+  log "idle claude pid=$pid name=$(json_field name "$f") idle=${idle_min}m cwd=$(json_field cwd "$f") resume=\"claude --resume $(json_field sessionId "$f")\""
+  if [ "$MODE" = "kill" ]; then
+    kill -TERM "$pid" 2>/dev/null
+    idle_pids+=("$pid:$(json_field procStart "$f")")
+    killed=$((killed + 1))
+  fi
+done
+
+if [ "$MODE" = "kill" ] && [ "$killed" -gt 0 ]; then
+  sleep 5
+  while read -r pid ppid etime cpu cmd; do
+    is_leftover "$ppid" "$etime" 0 "$cmd" || continue
+    kill -KILL "$pid" 2>/dev/null && log "SIGKILL pid=$pid (ignored SIGTERM)"
+  done < <(ps -U "$USER" -o pid=,ppid=,etime=,%cpu=,command=)
+  for entry in "${idle_pids[@]+"${idle_pids[@]}"}"; do
+    pid="${entry%%:*}"
+    [ "$(proc_start "$pid")" = "${entry#*:}" ] || continue
+    kill -KILL "$pid" 2>/dev/null && log "SIGKILL claude pid=$pid (ignored SIGTERM)"
+  done
+  [ "$NOTIFY" = "1" ] && osascript -e "display notification \"Cleaned up $killed leftover process(es) or idle Claude session(s). See ~/Library/Logs/cleanup-leftovers.log\" with title \"cleanup-leftovers\"" >/dev/null 2>&1
+fi
+
+exit 0
