@@ -2,7 +2,8 @@
   "name": "cc-plugin",
   "private": true,
   "scripts": {
-    "validate": "claude plugin validate . && claude plugin validate skills",
+    "validate": "claude plugin validate . && claude plugin validate plugins/process-cleanup && claude plugin validate plugins/tsrs-lsp",
+    "test": "bash plugins/process-cleanup/tests/test_cleanup_leftovers.sh",
     "prepare": "husky"
   },
   "devDependencies": {

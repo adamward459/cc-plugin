@@ -15,4 +15,5 @@ jobs:
           node-version: lts/*
       - run: npm install -g @anthropic-ai/claude-code
       - run: claude plugin validate .
-      - run: claude plugin validate skills
+      - run: claude plugin validate plugins/process-cleanup
+      - run: claude plugin validate plugins/tsrs-lsp

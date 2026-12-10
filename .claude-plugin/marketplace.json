@@ -7,9 +7,8 @@
   "plugins": [
     {
       "name": "process-cleanup",
-      "source": "./",
-      "description": "Find and kill leftover processes on macOS, such as orphaned or idle Claude Code sessions, MCP servers and dev servers.",
-      "skills": ["./skills/cleanup-processes"]
+      "source": "./plugins/process-cleanup",
+      "description": "Find and kill leftover processes on macOS, such as orphaned or idle Claude Code sessions, MCP servers and dev servers."
     },
     {
       "name": "tsrs-lsp",
