@@ -55,10 +55,10 @@ run() {
 "$root/claude" 1004 & reused_pid=$!
 disown -a
 sleep 1
-write_session "$idle_long" idle 90
-write_session "$idle_short" idle 30
-write_session "$busy" busy 90
-write_session "$reused_pid" idle 90 "Mon Jan  1 00:00:00 2024"
+write_session "$idle_long" idle 3000
+write_session "$idle_short" idle 1440
+write_session "$busy" busy 3000
+write_session "$reused_pid" idle 3000 "Mon Jan  1 00:00:00 2024"
 
 out="$(run CLAUDE_IDLE_MIN=0 "$SCRIPT" --kill)"
 assert_eq "idle rule off when CLAUDE_IDLE_MIN=0" "yes" "$(alive "$idle_long")"

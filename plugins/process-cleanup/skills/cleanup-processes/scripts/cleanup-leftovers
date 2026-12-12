@@ -10,7 +10,7 @@
 #   MIN_AGE_MIN   orphan must be at least this old (default 60)
 #   MAX_CPU       orphan must use less CPU % than this (default 2)
 #   CLAUDE_MIN_AGE_MIN  orphaned Claude processes: age limit, no CPU limit (default 10)
-#   CLAUDE_IDLE_MIN     close a Claude session idle this long; 0 turns it off (default 60)
+#   CLAUDE_IDLE_MIN     close a Claude session idle this long; 0 turns it off (default 2880, 2 days)
 #   NOTIFY              1 posts a macOS notification after a kill run, 0 does not (default 1)
 
 set -u
@@ -20,7 +20,7 @@ CONF="$HOME/.config/cleanup-leftovers.conf"
 MIN_AGE_MIN="${MIN_AGE_MIN:-60}"
 MAX_CPU="${MAX_CPU:-2}"
 CLAUDE_MIN_AGE_MIN="${CLAUDE_MIN_AGE_MIN:-10}"
-CLAUDE_IDLE_MIN="${CLAUDE_IDLE_MIN:-60}"
+CLAUDE_IDLE_MIN="${CLAUDE_IDLE_MIN:-2880}"
 NOTIFY="${NOTIFY:-1}"
 CLAUDE_RE='(^|/)claude( |$)|/\.claude/'
 LOG="$HOME/Library/Logs/cleanup-leftovers.log"

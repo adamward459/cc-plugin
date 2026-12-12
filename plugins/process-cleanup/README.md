@@ -3,7 +3,7 @@
 Finds and kills leftover processes on macOS:
 
 - orphaned Claude Code processes and their shells, MCP servers, headless browsers, dev servers, test runners and simulator log streams (processes whose parent exited)
-- interactive Claude sessions that have been idle for more than an hour. Each closed session is logged with the `claude --resume <id>` command that reopens it.
+- interactive Claude sessions that have been idle for more than 2 days. Each closed session is logged with the `claude --resume <id>` command that reopens it.
 
 ## Install
 

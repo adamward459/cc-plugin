@@ -13,7 +13,7 @@ Claude sessions that have been idle too long.
 | --- | --- |
 | Claude: `claude` binary, anything under `~/.claude/` (Bash tool shells, plugins) | orphan, at least `CLAUDE_MIN_AGE_MIN` old (10). No CPU limit: a stuck orphan session often spins. |
 | Dev leftovers: MCP servers, chrome-devtools, Playwright, `npx`/`npm exec`, http-server, jest, vitest, tsserver, eslint, Metro, `next dev`, esbuild, `simctl … log stream`, frida-helper | orphan, at least `MIN_AGE_MIN` old (60), CPU below `MAX_CPU` (2%) |
-| Idle Claude session: `~/.claude/sessions/<pid>.json` has `status: idle` | idle at least `CLAUDE_IDLE_MIN` (60). The log line has the `claude --resume <id>` command to reopen it. Never the session that runs the script. |
+| Idle Claude session: `~/.claude/sessions/<pid>.json` has `status: idle` | idle at least `CLAUDE_IDLE_MIN` (2880, 2 days). The log line has the `claude --resume <id>` command to reopen it. Never the session that runs the script. |
 | Kept: argent tool-server, watchman, adb server, ssh-agent and gpg-agent, cursor-agent, herdr, anything in a `.app` bundle, system services | never killed |
 
 A live Claude session is never an orphan: its parent is the terminal shell. Only the idle rule

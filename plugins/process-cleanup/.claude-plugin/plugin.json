@@ -1,6 +1,6 @@
 {
   "name": "process-cleanup",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Find and kill leftover processes on macOS, such as orphaned or idle Claude Code sessions, MCP servers and dev servers.",
   "author": { "name": "Pham Thanh Trung" }
 }
